@@ -19,6 +19,7 @@ Pré-requisitos: Java 21, Docker Desktop e uma chave Gemini configurada no Power
 
 ```powershell
 $env:GEMINI_API_KEY = "sua-chave"
+$env:OPENAI_API_KEY = "sua-chave-openai" # opcional; habilita contingência fora do Gemini
 docker compose up --build
 ```
 
@@ -33,6 +34,8 @@ API: `http://localhost:8080`. Health check: `GET /actuator/health`. Em desenvolv
 | `DB_USER` | usuário do PostgreSQL |
 | `DB_PASSWORD` | senha do PostgreSQL |
 | `GEMINI_API_KEY` | chave do Google AI Studio; segredo, somente no backend |
+| `OPENAI_API_KEY` | opcional; chave da OpenAI para atender conversas quando o Gemini falhar |
+| `OPENAI_FALLBACK_MODEL` | opcional; modelo da OpenAI, padrão `gpt-5-mini` |
 | `JWT_SECRET` | segredo aleatório com pelo menos 32 bytes; não use o valor de exemplo |
 | `CORS_ALLOWED_ORIGINS` | URL HTTPS exata do Static Site, sem barra final |
 | `AI_MODEL` | opcional; padrão `gemini-3.1-flash-lite` |

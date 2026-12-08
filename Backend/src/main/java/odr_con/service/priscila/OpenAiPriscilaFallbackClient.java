@@ -1,0 +1,107 @@
+package odr_con.service.priscila;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+/** Cliente mínimo para a contingência independente do provedor Gemini. */
+@Component
+public class OpenAiPriscilaFallbackClient {
+	private static final URI RESPONSES_URI = URI.create("https://api.openai.com/v1/responses");
+	private static final String SYSTEM_PROMPT = """
+			Você é Priscila, assistente de acolhimento da plataforma ODR-CON. Converse em português do Brasil, com empatia e objetividade.
+			Colete, sem inventar, quatro informações: empresa, categoria, descrição do problema e solução solicitada.
+			Faça uma pergunta curta por vez para obter o que estiver faltando. Quando os quatro dados estiverem presentes, apresente um resumo conciso para revisão.
+			Nunca diga que o relato foi registrado. O registro só acontece depois da confirmação da pessoa.
+			""";
+
+	private static final String SCHEMA = """
+			{"type":"object","additionalProperties":false,"properties":{
+			"reply":{"type":"string"},
+			"status":{"type":"string","enum":["collecting","ready_for_review"]},
+			"summary":{"anyOf":[{"type":"object","additionalProperties":false,"properties":{
+			"company":{"type":"string"},"category":{"type":"string"},"description":{"type":"string"},"requestedSolution":{"type":"string"}},
+			"required":["company","category","description","requestedSolution"]},{"type":"null"}]}
+			},"required":["reply","status","summary"]}
+			""";
+
+	private final String apiKey;
+	private final String model;
+	private final ObjectMapper objectMapper = new ObjectMapper();
+	private final HttpClient httpClient = HttpClient.newBuilder()
+			.connectTimeout(Duration.ofSeconds(5))
+			.build();
+
+	public OpenAiPriscilaFallbackClient(
+			@Value("${OPENAI_API_KEY:}") String apiKey,
+			@Value("${OPENAI_FALLBACK_MODEL:gpt-5-mini}") String model) {
+		this.apiKey = apiKey == null ? "" : apiKey.trim();
+		this.model = model == null || model.isBlank() ? "gpt-5-mini" : model.trim();
+	}
+
+	public boolean isConfigured() {
+		return !apiKey.isBlank();
+	}
+
+	public String gerarResposta(String historico) {
+		if (!isConfigured()) throw new IllegalStateException("OPENAI_API_KEY não configurada");
+		try {
+			ObjectNode payload = objectMapper.createObjectNode();
+			payload.put("model", model);
+			payload.put("instructions", SYSTEM_PROMPT);
+			payload.put("input", historico);
+			payload.put("max_output_tokens", 2048);
+			ObjectNode format = payload.putObject("text").putObject("format");
+			format.put("type", "json_schema");
+			format.put("name", "priscila_response");
+			format.put("strict", true);
+			format.set("schema", objectMapper.readTree(SCHEMA));
+
+			HttpRequest request = HttpRequest.newBuilder(RESPONSES_URI)
+					.timeout(Duration.ofSeconds(25))
+					.header("Authorization", "Bearer " + apiKey)
+					.header("Content-Type", "application/json")
+					.POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))
+					.build();
+			HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+			if (response.statusCode() < 200 || response.statusCode() >= 300) {
+				throw new IllegalStateException("OpenAI Responses API retornou HTTP " + response.statusCode());
+			}
+			return extrairTexto(response.body());
+		} catch (InterruptedException ex) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("Chamada de contingência OpenAI interrompida", ex);
+		} catch (Exception ex) {
+			if (ex instanceof IllegalStateException estado) throw estado;
+			throw new IllegalStateException("Falha na chamada de contingência OpenAI", ex);
+		}
+	}
+
+	private String extrairTexto(String body) throws Exception {
+		JsonNode root = objectMapper.readTree(body);
+		JsonNode output = root.path("output");
+		if (output.isArray()) {
+			for (JsonNode item : output) {
+				if (!"message".equals(item.path("type").asText())) continue;
+				JsonNode content = item.path("content");
+				if (!content.isArray()) continue;
+				for (JsonNode part : content) {
+					if ("output_text".equals(part.path("type").asText())) {
+						String text = part.path("text").asText("");
+						if (!text.isBlank()) return text;
+					}
+				}
+			}
+		}
+		throw new IllegalStateException("OpenAI não retornou texto para a resposta");
+	}
+}
