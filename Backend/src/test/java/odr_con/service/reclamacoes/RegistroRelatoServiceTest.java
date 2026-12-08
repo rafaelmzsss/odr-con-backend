@@ -22,12 +22,14 @@ import odr_con.repository.reclamacoes.ReclamacaoRepository;
 class RegistroRelatoServiceTest {
 	private final ConversaPriscilaRepository conversaRepository = org.mockito.Mockito.mock(ConversaPriscilaRepository.class);
 	private final ReclamacaoRepository reclamacaoRepository = org.mockito.Mockito.mock(ReclamacaoRepository.class);
+	private final TokenAcessoService tokenAcessoService = org.mockito.Mockito.mock(TokenAcessoService.class);
 	private final String conversationId = "a3101a2c-6b16-47bb-9cff-9cc90e80cced";
 	private RegistroRelatoService service;
 
 	@BeforeEach
 	void configurar() {
-		service = new RegistroRelatoService(conversaRepository, reclamacaoRepository);
+		service = new RegistroRelatoService(conversaRepository, reclamacaoRepository, tokenAcessoService);
+		when(tokenAcessoService.criar(any())).thenReturn("1234567890123456");
 		when(conversaRepository.findByIdAndUsuarioIdForUpdate(conversationId, 10L))
 				.thenReturn(Optional.of(ConversaPriscila.builder()
 						.id(conversationId).usuarioId(10L).status("ready_for_review")

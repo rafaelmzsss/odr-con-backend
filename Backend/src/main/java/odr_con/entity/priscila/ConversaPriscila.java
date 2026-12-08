@@ -48,6 +48,12 @@ public class ConversaPriscila {
 	@Column(name = "solucao_solicitada", columnDefinition = "TEXT")
 	private String solucaoSolicitada;
 
+	@Column(length = 20)
+	private String severidade;
+
+	@Column(name = "solucao_ia", columnDefinition = "TEXT")
+	private String solucaoIa;
+
 	@Column(name = "criado_em", nullable = false)
 	private LocalDateTime criadoEm;
 

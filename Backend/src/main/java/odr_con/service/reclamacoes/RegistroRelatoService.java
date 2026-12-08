@@ -20,12 +20,15 @@ import odr_con.repository.reclamacoes.ReclamacaoRepository;
 public class RegistroRelatoService {
 	private final ConversaPriscilaRepository conversaRepository;
 	private final ReclamacaoRepository reclamacaoRepository;
+	private final TokenAcessoService tokenAcessoService;
 
 	public RegistroRelatoService(
 			ConversaPriscilaRepository conversaRepository,
-			ReclamacaoRepository reclamacaoRepository) {
+			ReclamacaoRepository reclamacaoRepository,
+			TokenAcessoService tokenAcessoService) {
 		this.conversaRepository = conversaRepository;
 		this.reclamacaoRepository = reclamacaoRepository;
+		this.tokenAcessoService = tokenAcessoService;
 	}
 
 	@Transactional
@@ -56,7 +59,8 @@ public class RegistroRelatoService {
 			if (!Objects.equals(usuarioId, existente.get().getUsuarioId())) {
 				throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversa não encontrada");
 			}
-			return new ConfirmarRelatoResponse(existente.get().getProtocolo(), "registered");
+			return new ConfirmarRelatoResponse(existente.get().getProtocolo(), "registered",
+					tokenAcessoService.buscarTokenAtivo(existente.get().getId()));
 		}
 
 		Reclamacao reclamacao = Reclamacao.builder()
@@ -65,12 +69,18 @@ public class RegistroRelatoService {
 				.textoOriginal(resumo.description().trim())
 				.empresa(resumo.company().trim())
 				.solucaoSolicitada(resumo.requestedSolution().trim())
+				.solucaoIa(conversa.getSolucaoIa() == null
+						? "Analisar o relato e avaliar uma providência proporcional aos fatos apresentados."
+						: conversa.getSolucaoIa())
+				.severidade(conversa.getSeveridade() == null ? "MEDIA" : conversa.getSeveridade())
 				.conversationId(conversa.getId())
 				.status("REGISTRADA")
 				.build();
 		Reclamacao salva = reclamacaoRepository.saveAndFlush(reclamacao);
 		salva.setProtocolo(String.format(Locale.ROOT, "ODR-%d-%06d", Year.now().getValue(), salva.getId()));
+		String tokenAcesso = tokenAcessoService.criar(salva.getId());
+		salva.setTokenAcesso(tokenAcesso);
 		reclamacaoRepository.save(salva);
-		return new ConfirmarRelatoResponse(salva.getProtocolo(), "registered");
+		return new ConfirmarRelatoResponse(salva.getProtocolo(), "registered", tokenAcesso);
 	}
 }

@@ -40,6 +40,16 @@ public class Reclamacao {
 	@Builder.Default
 	private String status = "PENDENTE";
 
+	@Column(name = "severidade", nullable = false, length = 20)
+	@Builder.Default
+	private String severidade = "MEDIA";
+
+	@Column(name = "solucao_colaborador", columnDefinition = "TEXT")
+	private String solucaoColaborador;
+
+	@Column(name = "solucao_ia", columnDefinition = "TEXT")
+	private String solucaoIa;
+
 	@Column(name = "criado_em", nullable = false)
 	private LocalDateTime criadoEm;
 

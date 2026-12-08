@@ -43,6 +43,7 @@ public class SecurityConfig {
 				.requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
 						"/api/auth/password/forgot").permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/colaboradores/login").permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/priscila/anonymous/messages", "/api/reports/anonymous")
 					.permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/usuarios", "/api/usuarios/").permitAll()
@@ -50,7 +51,10 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.POST, "/api/priscila/messages", "/api/reports",
 						"/api/chat", "/api/chat/", "/api/reclamacoes", "/api/reclamacoes/")
 					.hasRole("PESSOA")
-				.requestMatchers("/api/reclamacoes/**", "/api/colaboradores/**").hasRole("ADMIN")
+				.requestMatchers(HttpMethod.PUT, "/api/reclamacoes/{id}").hasRole("ADMIN")
+				.requestMatchers(HttpMethod.DELETE, "/api/reclamacoes/**").hasRole("ADMIN")
+				.requestMatchers("/api/reclamacoes/**").hasAnyRole("ADMIN", "COLABORADOR")
+				.requestMatchers("/api/colaboradores/**", "/api/tokens-acesso/**").hasRole("ADMIN")
 				.anyRequest().authenticated())
 			.oauth2ResourceServer(oauth -> oauth.jwt(jwt ->
 				jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));

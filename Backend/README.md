@@ -7,11 +7,15 @@ API Java 21, Spring Boot 4.0.8, Spring AI 2.0.2, PostgreSQL e Flyway. O backend 
 - `POST /api/auth/register`: cria conta `pessoa` ou `empresa`, salva senha com BCrypt e devolve `accessToken` e `user`.
 - `POST /api/auth/login`: valida e-mail, senha e perfil no banco e devolve um JWT Bearer.
 - `POST /api/auth/password/forgot`: devolve sempre uma resposta genérica `not_configured`, sem consultar/revelar se o e-mail existe. O envio de e-mail e a redefinição com token ainda precisam ser implementados quando houver um provedor SMTP definido.
+- `POST /api/colaboradores/login`: autentica colaborador ativo por e-mail e chave de acesso e devolve JWT com papel `ROLE_COLABORADOR`.
 - `POST /api/priscila/messages`: requer JWT de pessoa; salva a conversa no banco e devolve `collecting` ou `ready_for_review` com o resumo.
 - `POST /api/reports`: requer JWT de pessoa; valida que o resumo confirmado corresponde à conversa, salva em `reclamacoes` e devolve protocolo `ODR-ANO-NÚMERO`. Repetir o mesmo `conversationId` devolve o mesmo protocolo.
+- `GET /api/reclamacoes` e `GET /api/reclamacoes/{id}`: requerem JWT de colaborador ou administrador e fornecem os dados do painel, incluindo severidade, sugestão de solução da IA, solução pedida pelo cliente e solução registrada pelo colaborador.
+- `PUT /api/reclamacoes/{id}/atendimento`: requer JWT administrativo; recebe `status` (`REGISTRADA`, `PENDENTE`, `EM_ANALISE`, `AGUARDANDO_CLIENTE`, `CONCLUIDA` ou `CANCELADA`) e `solucaoColaborador`.
+- `GET /api/tokens-acesso`, `GET /api/tokens-acesso/{id}` e `GET /api/tokens-acesso/reclamacao/{reclamacaoId}`: consultam tokens persistidos, somente para administradores. `PATCH /api/tokens-acesso/{id}/revogar` desativa um token.
 - `POST /api/usuarios` e `POST /api/chat` continuam como rotas legadas. Cadastro legado cria perfil pessoa. Rotas administrativas antigas de reclamações e colaboradores exigem `ROLE_ADMIN`; ainda não há fluxo de provisionamento de conta admin.
 
-Os perfis `pessoa` e `empresa` são gravados pelo backend. O token assinado pelo servidor define a identidade e a autoridade; o papel informado no navegador não concede privilégios por si só. O cadastro empresa cria uma conta de perfil, mas o cadastro de organizações/equipe e o painel de colaboradores ainda não estão implementados.
+Os perfis `pessoa` e `empresa` são gravados pelo backend. O token assinado pelo servidor define a identidade e a autoridade; o papel informado no navegador não concede privilégios por si só. O cadastro empresa cria uma conta de perfil. O painel de reclamações e atendimento administrativo é exposto pelo backend; o frontend não está neste repositório.
 
 ## Executar localmente (Windows)
 
@@ -40,7 +44,7 @@ API: `http://localhost:8080`. Health check: `GET /actuator/health`. Em desenvolv
 
 Não use `*` em CORS e não inclua o domínio do frontend em `VITE_*` junto com nenhuma chave secreta. O frontend deve usar `VITE_API_BASE_URL=https://SEU-BACKEND.onrender.com` (sem `/api`); configure essa variável no serviço Static Site. Para o backend local, o valor padrão de CORS já permite `http://localhost:5173`.
 
-O Flyway aplica a migração V3 ao iniciar. Depois de configurar as variáveis, faça o deploy do Web Service. Se o Render estiver ligado à branch `develop`, integre nela as alterações antes de esperar o deploy.
+O Flyway aplica automaticamente as migrations pendentes (incluindo a V5 de atendimento, severidade e tokens) ao iniciar. Depois de configurar as variáveis, faça o deploy do Web Service. Se o Render estiver ligado à branch `develop`, integre nela as alterações antes de esperar o deploy.
 
 ## Testes de API
 
@@ -84,6 +88,6 @@ O endpoint de recuperação responde `202` com `status: not_configured`. Para at
 
 ## Migrations e compatibilidade
 
-V1 e V2 são migrations existentes e não devem ser alteradas. A V3 adiciona perfil, conversas, resumo e protocolo às tabelas existentes. O Hibernate valida o schema com `ddl-auto: validate`.
+V1 e V2 são migrations existentes e não devem ser alteradas. A V3 adiciona perfil, conversas, resumo e protocolo; a V4 permite conversas anônimas; e a V5 adiciona severidade, sugestão da IA, solução do colaborador e recria `tokens_acesso`, copiando os tokens já guardados em `reclamacoes`. O Hibernate valida o schema com `ddl-auto: validate`.
 
 O código-fonte do frontend não está neste workspace, então a integração do navegador e o domínio real do Static Site ainda precisam ser conferidos no repositório/frontend publicado.
