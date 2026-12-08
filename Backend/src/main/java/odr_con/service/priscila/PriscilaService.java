@@ -28,6 +28,7 @@ public class PriscilaService {
 	private static final String COLLECTING = "collecting";
 	private static final String READY_FOR_REVIEW = "ready_for_review";
 	private static final String FALLBACK_MODEL = "gemini-3.5-flash-lite";
+	private static final int MAX_OUTPUT_TOKENS = 2048;
 	private static final int MAX_HISTORY_CHARS = 18000;
 	private static final Pattern CPF = Pattern.compile("\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b");
 	private static final Pattern EMAIL = Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}");
@@ -118,16 +119,26 @@ public class PriscilaService {
 
 	private String gerarResposta(String historico) {
 		try {
-			return chatClient.prompt().user(historico).call().content();
+			return chatClient.prompt()
+					.user(historico)
+					.options(opcoesJson())
+					.call()
+					.content();
 		} catch (RuntimeException ex) {
 			if (!ehIndisponibilidadeGemini(ex)) throw ex;
 			logger.warn("Gemini retornou HTTP 503; tentando modelo de contingencia {}", FALLBACK_MODEL);
 			return chatClient.prompt()
 					.user(historico)
-					.options(GoogleGenAiChatOptions.builder().model(FALLBACK_MODEL))
+					.options(opcoesJson().model(FALLBACK_MODEL))
 					.call()
 					.content();
 		}
+	}
+
+	private GoogleGenAiChatOptions.Builder opcoesJson() {
+		return GoogleGenAiChatOptions.builder()
+				.responseMimeType("application/json")
+				.maxOutputTokens(MAX_OUTPUT_TOKENS);
 	}
 
 	private boolean ehIndisponibilidadeGemini(Throwable erro) {
