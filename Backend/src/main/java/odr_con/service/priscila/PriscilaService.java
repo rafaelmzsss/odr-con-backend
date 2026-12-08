@@ -26,7 +26,7 @@ public class PriscilaService {
 	private static final Logger logger = LoggerFactory.getLogger(PriscilaService.class);
 	private static final String COLLECTING = "collecting";
 	private static final String READY_FOR_REVIEW = "ready_for_review";
-	private static final int MAX_HISTORY_CHARS = 18000;
+	private static final int MAX_HISTORY_CHARS = 9000;
 	private static final Pattern CPF = Pattern.compile("\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b");
 	private static final Pattern EMAIL = Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}");
 	private static final Pattern LONG_NUMBER = Pattern.compile("\\b\\d{12,16}\\b");
@@ -74,8 +74,11 @@ public class PriscilaService {
 		conversa.setHistorico(historico);
 		conversaRepository.save(conversa);
 
+		long inicioChamadaNanos = System.nanoTime();
 		try {
 			String raw = chatClient.prompt().user(historico).call().content();
+			long duracaoMs = (System.nanoTime() - inicioChamadaNanos) / 1_000_000;
+			if (duracaoMs >= 2000) logger.warn("Resposta da Priscila demorou {} ms", duracaoMs);
 			JsonNode resultado = objectMapper.readTree(limparJson(raw));
 			String reply = texto(resultado, "reply");
 			String status = texto(resultado, "status");
@@ -111,7 +114,9 @@ public class PriscilaService {
 			conversaRepository.save(conversa);
 			return new PriscilaMensagemResponse(conversa.getId(), reply, status, resumo);
 		} catch (Exception ex) {
-			logger.warn("Falha na conversa Priscila; cadeia de causas: {}", cadeiaCausasSegura(ex));
+			long duracaoMs = (System.nanoTime() - inicioChamadaNanos) / 1_000_000;
+			logger.warn("Falha na conversa Priscila após {} ms; cadeia de causas: {}",
+					duracaoMs, cadeiaCausasSegura(ex));
 			conversa.setStatus(COLLECTING);
 			conversaRepository.save(conversa);
 			return new PriscilaMensagemResponse(conversa.getId(),

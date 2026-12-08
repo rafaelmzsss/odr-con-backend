@@ -21,6 +21,8 @@ spring:
         chat:
           model: ${AI_MODEL:gemini-3.1-flash-lite}
           temperature: ${AI_TEMPERATURE:0.4}
+          thinking-level: ${AI_THINKING_LEVEL:MINIMAL}
+          max-output-tokens: ${AI_MAX_OUTPUT_TOKENS:900}
   http:
     clients:
       connect-timeout: ${AI_CONNECT_TIMEOUT:5s}

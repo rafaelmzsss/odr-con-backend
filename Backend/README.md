@@ -40,6 +40,10 @@ API: `http://localhost:8080`. Health check: `GET /actuator/health`. Em desenvolv
 | `JWT_SECRET` | segredo aleatório com pelo menos 32 bytes; não use o valor de exemplo |
 | `CORS_ALLOWED_ORIGINS` | URL HTTPS exata do Static Site, sem barra final |
 | `AI_MODEL` | opcional; padrão `gemini-3.1-flash-lite` |
+| `AI_REQUEST_TIMEOUT_MS` | opcional; limite de cada chamada ao Gemini em milissegundos; padrão `25000` |
+| `AI_SDK_ATTEMPTS` | opcional; total de tentativas do SDK, incluindo a primeira; padrão `2` |
+| `AI_THINKING_LEVEL` | opcional; nível de raciocínio do Gemini 3; padrão `MINIMAL` para reduzir latência |
+| `AI_MAX_OUTPUT_TOKENS` | opcional; limite de tokens gerados pela resposta da IA; padrão `900` |
 | `JWT_TTL_SECONDS` | opcional; padrão `3600` |
 
 Não use `*` em CORS e não inclua o domínio do frontend em `VITE_*` junto com nenhuma chave secreta. O frontend deve usar `VITE_API_BASE_URL=https://SEU-BACKEND.onrender.com` (sem `/api`); configure essa variável no serviço Static Site. Para o backend local, o valor padrão de CORS já permite `http://localhost:5173`.
