@@ -7,6 +7,7 @@ import com.google.genai.errors.ApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientResponseException;
@@ -26,6 +27,7 @@ public class PriscilaService {
 	private static final Logger logger = LoggerFactory.getLogger(PriscilaService.class);
 	private static final String COLLECTING = "collecting";
 	private static final String READY_FOR_REVIEW = "ready_for_review";
+	private static final String FALLBACK_MODEL = "gemini-3.5-flash-lite";
 	private static final int MAX_HISTORY_CHARS = 18000;
 	private static final Pattern CPF = Pattern.compile("\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b");
 	private static final Pattern EMAIL = Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}");
@@ -73,7 +75,7 @@ public class PriscilaService {
 		conversaRepository.save(conversa);
 
 		try {
-			String raw = chatClient.prompt().user(historico).call().content();
+			String raw = gerarResposta(historico);
 			JsonNode resultado = objectMapper.readTree(limparJson(raw));
 			String reply = texto(resultado, "reply");
 			String status = texto(resultado, "status");
@@ -112,6 +114,32 @@ public class PriscilaService {
 					"A Priscila está temporariamente indisponível. Tente enviar sua mensagem novamente.",
 					COLLECTING, null);
 		}
+	}
+
+	private String gerarResposta(String historico) {
+		try {
+			return chatClient.prompt().user(historico).call().content();
+		} catch (RuntimeException ex) {
+			if (!ehIndisponibilidadeGemini(ex)) throw ex;
+			logger.warn("Gemini retornou HTTP 503; tentando modelo de contingencia {}", FALLBACK_MODEL);
+			return chatClient.prompt()
+					.user(historico)
+					.options(GoogleGenAiChatOptions.builder().model(FALLBACK_MODEL))
+					.call()
+					.content();
+		}
+	}
+
+	private boolean ehIndisponibilidadeGemini(Throwable erro) {
+		Throwable atual = erro;
+		int nivel = 0;
+		while (atual != null && nivel < 10) {
+			if (atual instanceof ApiException resposta && resposta.code() == 503) return true;
+			if (atual.getCause() == atual) break;
+			atual = atual.getCause();
+			nivel++;
+		}
+		return false;
 	}
 
 	private String cadeiaCausasSegura(Throwable erro) {
