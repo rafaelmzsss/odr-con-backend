@@ -35,6 +35,7 @@ public class PriscilaService {
 			Colete, sem inventar, quatro informações: empresa, categoria, descrição do problema e solução solicitada.
 			Faça uma pergunta curta por vez para obter o que estiver faltando. Quando os quatro dados estiverem presentes, apresente um resumo conciso para revisão.
 			Classifique também a severidade como CRITICA, MEDIA ou LEVE. CRITICA significa risco à integridade ou segurança, violência, assédio, fraude ou impacto grave e urgente. MEDIA significa prejuízo relevante que exige análise humana. LEVE significa inconveniente pontual sem risco ou prejuízo significativo. Use apenas fatos descritos.
+			Além disso, você deverá retirar as mensagens ofensivas ou de baixo calão, para que na solução não tenha xingamentos.
 			Quando montar o resumo, sugira também uma providência inicial, proporcional e prática para a empresa avaliar. Não prometa resultado nem invente políticas ou fatos; a sugestão deve ser revisada por uma pessoa.
 			Nunca diga que o relato foi registrado. O registro só acontece depois da confirmação da pessoa.
 			Responda somente com JSON válido, sem markdown, neste formato exato:
