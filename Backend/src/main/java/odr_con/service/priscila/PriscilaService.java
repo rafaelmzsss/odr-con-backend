@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 import com.google.genai.errors.ApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.http.HttpStatus;
@@ -47,12 +48,18 @@ public class PriscilaService {
 	private final ChatClient chatClient;
 	private final ObjectMapper objectMapper = new ObjectMapper();
 	private final ConversaPriscilaRepository conversaRepository;
+	private OpenAiPriscilaFallbackClient openAiFallbackClient;
 
 	public PriscilaService(
 			ChatClient.Builder builder,
 			ConversaPriscilaRepository conversaRepository) {
 		this.chatClient = builder.defaultSystem(SYSTEM_PROMPT).build();
 		this.conversaRepository = conversaRepository;
+	}
+
+	@Autowired
+	public void setOpenAiFallbackClient(OpenAiPriscilaFallbackClient client) {
+		this.openAiFallbackClient = client;
 	}
 
 	public PriscilaMensagemResponse enviar(Long usuarioId, PriscilaMensagemRequest request) {
@@ -76,8 +83,7 @@ public class PriscilaService {
 		conversaRepository.save(conversa);
 
 		try {
-			String raw = gerarResposta(historico);
-			JsonNode resultado = objectMapper.readTree(limparJson(raw));
+			JsonNode resultado = gerarRespostaEstruturada(historico);
 			String reply = texto(resultado, "reply");
 			String status = texto(resultado, "status");
 			JsonNode summaryNode = resultado.get("summary");
@@ -117,22 +123,54 @@ public class PriscilaService {
 		}
 	}
 
-	private String gerarResposta(String historico) {
+	private JsonNode gerarRespostaEstruturada(String historico) throws Exception {
 		try {
-			return chatClient.prompt()
+			String raw = chatClient.prompt()
 					.user(historico)
 					.options(opcoesJson())
 					.call()
 					.content();
+			return validarRespostaJson(raw);
 		} catch (RuntimeException ex) {
-			if (!ehIndisponibilidadeGemini(ex)) throw ex;
-			logger.warn("Gemini retornou HTTP 503; tentando modelo de contingencia {}", FALLBACK_MODEL);
-			return chatClient.prompt()
-					.user(historico)
-					.options(opcoesJson().model(FALLBACK_MODEL))
-					.call()
-					.content();
+			return usarContingencia(historico, ex);
+		} catch (Exception ex) {
+			return usarContingencia(historico, ex);
 		}
+	}
+
+	private JsonNode usarContingencia(String historico, Exception falhaGemini) throws Exception {
+		if (openAiFallbackClient != null && openAiFallbackClient.isConfigured()) {
+			logger.warn("Falha no Gemini; usando contingência independente OpenAI");
+			try {
+				return validarRespostaJson(openAiFallbackClient.gerarResposta(historico));
+			} catch (Exception falhaOpenAi) {
+				falhaGemini.addSuppressed(falhaOpenAi);
+				throw falhaGemini;
+			}
+		}
+
+		if (ehIndisponibilidadeGemini(falhaGemini)) {
+			logger.warn("Gemini retornou indisponibilidade; tentando modelo de contingência {}", FALLBACK_MODEL);
+			try {
+				String raw = chatClient.prompt()
+						.user(historico)
+						.options(opcoesJson().model(FALLBACK_MODEL))
+						.call()
+						.content();
+				return validarRespostaJson(raw);
+			} catch (Exception falhaModeloSecundario) {
+				falhaGemini.addSuppressed(falhaModeloSecundario);
+			}
+		}
+		throw falhaGemini;
+	}
+
+	private JsonNode validarRespostaJson(String raw) throws Exception {
+		JsonNode resposta = objectMapper.readTree(limparJson(raw));
+		if (resposta == null || !resposta.isObject()) {
+			throw new IllegalArgumentException("Resposta do modelo não contém um objeto JSON");
+		}
+		return resposta;
 	}
 
 	private GoogleGenAiChatOptions.Builder opcoesJson() {
