@@ -41,8 +41,7 @@ API: `http://localhost:8080`. Health check: `GET /actuator/health`. Em desenvolv
 | `CORS_ALLOWED_ORIGINS` | URL HTTPS exata do Static Site, sem barra final |
 | `AI_MODEL` | opcional; padrão `gemini-3.1-flash-lite` |
 | `AI_REQUEST_TIMEOUT_MS` | opcional; limite de cada chamada ao Gemini em milissegundos; padrão `25000` |
-| `AI_SDK_ATTEMPTS` | opcional; total de tentativas do SDK, incluindo a primeira; padrão `2` |
-| `AI_THINKING_LEVEL` | opcional; nível de raciocínio do Gemini 3; padrão `MINIMAL` para reduzir latência |
+| `AI_SDK_ATTEMPTS` | opcional; total de tentativas do SDK, incluindo a primeira; padrão `4`, com espera máxima de 2 segundos entre tentativas |
 | `AI_MAX_OUTPUT_TOKENS` | opcional; limite de tokens gerados pela resposta da IA; padrão `900` |
 | `JWT_TTL_SECONDS` | opcional; padrão `3600` |
 

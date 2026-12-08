@@ -16,13 +16,13 @@ public class GoogleGenAiClientConfiguration {
 	Client googleGenAiClient(
 			@Value("${spring.ai.google.genai.api-key:}") String apiKey,
 			@Value("${AI_REQUEST_TIMEOUT_MS:25000}") int timeoutMs,
-			@Value("${AI_SDK_ATTEMPTS:2}") int attempts) {
+			@Value("${AI_SDK_ATTEMPTS:4}") int attempts) {
 		HttpOptions httpOptions = HttpOptions.builder()
 				.timeout(timeoutMs)
 				.retryOptions(HttpRetryOptions.builder()
 						.attempts(attempts)
-						.initialDelay(0.25)
-						.maxDelay(0.5)
+						.initialDelay(1.0)
+						.maxDelay(2.0)
 						.build())
 				.build();
 		return Client.builder().apiKey(apiKey).httpOptions(httpOptions).build();
