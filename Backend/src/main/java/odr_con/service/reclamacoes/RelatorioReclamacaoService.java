@@ -27,7 +27,7 @@ public class RelatorioReclamacaoService {
 	public RelatorioReclamacaoService(ReclamacaoRepository repository) { this.repository = repository; }
 
 	public byte[] porToken(String token) {
-		return gerar(repository.findByTokenAcesso(token)
+		return gerar(repository.findByTokenAcessoOrProtocolo(token, token)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Atendimento não encontrado")));
 	}
 

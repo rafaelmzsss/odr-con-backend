@@ -1,8 +1,6 @@
 package odr_con.service.reclamacoes;
 
 import java.time.Year;
-import java.security.SecureRandom;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.List;
 
@@ -21,8 +19,6 @@ import odr_con.repository.reclamacoes.ReclamacaoRepository;
 
 @Service
 public class RegistroRelatoService {
-	private static final SecureRandom SECURE_RANDOM = new SecureRandom();
-	private static final int TOKEN_LENGTH = 16;
 	private final ConversaPriscilaRepository conversaRepository;
 	private final ReclamacaoRepository reclamacaoRepository;
 
@@ -69,12 +65,9 @@ public class RegistroRelatoService {
 				throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversa não encontrada");
 			}
 			Reclamacao reclamacaoExistente = existente.get();
-			if (reclamacaoExistente.getTokenAcesso() == null || reclamacaoExistente.getTokenAcesso().isBlank()) {
-				reclamacaoExistente.setTokenAcesso(gerarTokenUnico());
-				reclamacaoRepository.save(reclamacaoExistente);
-			}
+			String codigo = garantirCodigoAcesso(reclamacaoExistente);
 			return new ConfirmarRelatoResponse(reclamacaoExistente.getProtocolo(), "registered",
-					reclamacaoExistente.getTokenAcesso());
+					codigo);
 		}
 
 		Reclamacao reclamacao = Reclamacao.builder()
@@ -83,23 +76,31 @@ public class RegistroRelatoService {
 				.textoOriginal(resumo.description().trim())
 				.empresa(resumo.company().trim())
 				.solucaoSolicitada(resumo.requestedSolution().trim())
-				.tokenAcesso(gerarTokenUnico())
 				.conversationId(conversa.getId())
 				.status("REGISTRADA")
 				.build();
 		Reclamacao salva = reclamacaoRepository.saveAndFlush(reclamacao);
-		salva.setProtocolo(String.format(Locale.ROOT, "ODR-%d-%06d", Year.now().getValue(), salva.getId()));
+		String codigo = formatarCodigo(salva.getId());
+		salva.setProtocolo(codigo);
+		salva.setTokenAcesso(codigo);
 		reclamacaoRepository.save(salva);
-		return new ConfirmarRelatoResponse(salva.getProtocolo(), "registered", salva.getTokenAcesso());
+		return new ConfirmarRelatoResponse(codigo, "registered", codigo);
 	}
 
-	private String gerarTokenUnico() {
-		String token;
-		do {
-			StringBuilder digitos = new StringBuilder(TOKEN_LENGTH);
-			for (int i = 0; i < TOKEN_LENGTH; i++) digitos.append(SECURE_RANDOM.nextInt(10));
-			token = digitos.toString();
-		} while (reclamacaoRepository.existsByTokenAcesso(token));
-		return token;
+	private String garantirCodigoAcesso(Reclamacao reclamacao) {
+		String codigo = reclamacao.getProtocolo();
+		if (codigo == null || codigo.isBlank()) {
+			codigo = formatarCodigo(reclamacao.getId());
+			reclamacao.setProtocolo(codigo);
+		}
+		if (reclamacao.getTokenAcesso() == null || reclamacao.getTokenAcesso().isBlank()) {
+			reclamacao.setTokenAcesso(codigo);
+		}
+		reclamacaoRepository.save(reclamacao);
+		return codigo;
+	}
+
+	private String formatarCodigo(Long id) {
+		return String.format(java.util.Locale.ROOT, "ODR-%d-%06d", Year.now().getValue(), id);
 	}
 }

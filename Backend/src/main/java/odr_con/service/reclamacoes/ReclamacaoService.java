@@ -1,6 +1,6 @@
 package odr_con.service.reclamacoes;
 
-import java.security.SecureRandom;
+import java.time.Year;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -24,8 +24,6 @@ import odr_con.repository.usuario.UsuarioRepository;
 
 @Service
 public class ReclamacaoService {
-	private static final SecureRandom SECURE_RANDOM = new SecureRandom();
-	private static final int TOKEN_LENGTH = 16;
 	private static final Set<String> STATUS_PERMITIDOS = Set.of("REGISTRADA", "PENDENTE", "EM_ANALISE",
 			"AGUARDANDO_CLIENTE", "CONCLUIDA", "CANCELADA");
 	private final ReclamacaoRepository reclamacaoRepository;
@@ -42,21 +40,22 @@ public class ReclamacaoService {
 		if (request.usuarioId() != null && !request.usuarioId().equals(usuarioAutenticadoId)) {
 			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "O usuário do token não corresponde ao relato");
 		}
-		String tokenAcesso = gerarTokenUnico();
 		Reclamacao reclamacao = Reclamacao.builder()
 				.usuarioId(usuarioAutenticadoId)
 				.tipoRegistro(request.tipoRegistro().trim())
 				.textoOriginal(request.textoOriginal())
 				.status("PENDENTE")
-				.tokenAcesso(tokenAcesso)
 				.build();
-		Reclamacao salva = reclamacaoRepository.save(reclamacao);
-		return CadastroReclamacaoResponse.from(salva, tokenAcesso);
+		Reclamacao salva = reclamacaoRepository.saveAndFlush(reclamacao);
+		String codigo = String.format(Locale.ROOT, "ODR-%d-%06d", Year.now().getValue(), salva.getId());
+		salva.setProtocolo(codigo);
+		salva.setTokenAcesso(codigo);
+		return CadastroReclamacaoResponse.from(reclamacaoRepository.save(salva), codigo);
 	}
 
 	@Transactional(readOnly = true)
 	public ReclamacaoResponse buscarPorToken(String token) {
-		Reclamacao reclamacao = reclamacaoRepository.findByTokenAcesso(token)
+		Reclamacao reclamacao = reclamacaoRepository.findByTokenAcessoOrProtocolo(token, token)
 				.orElseThrow(TokenAcessoNaoEncontradoException::new);
 		return ReclamacaoResponse.from(reclamacao);
 	}
@@ -121,15 +120,4 @@ public class ReclamacaoService {
 		return normalizado;
 	}
 
-	private String gerarTokenUnico() {
-		String token;
-		do {
-			StringBuilder digitos = new StringBuilder(TOKEN_LENGTH);
-			for (int i = 0; i < TOKEN_LENGTH; i++) {
-				digitos.append(SECURE_RANDOM.nextInt(10));
-			}
-			token = digitos.toString();
-		} while (reclamacaoRepository.existsByTokenAcesso(token));
-		return token;
-	}
 }
