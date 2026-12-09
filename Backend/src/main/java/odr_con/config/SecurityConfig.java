@@ -46,7 +46,10 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.POST, "/api/priscila/anonymous/messages", "/api/reports/anonymous")
 					.permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/usuarios", "/api/usuarios/").permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/reports/mine").hasRole("PESSOA")
 				.requestMatchers(HttpMethod.GET, "/api/reclamacoes/acompanhar/**").permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/reclamacoes").hasAnyRole("EMPRESA", "ADMIN")
+				.requestMatchers(HttpMethod.PUT, "/api/reclamacoes/*/atendimento").hasAnyRole("EMPRESA", "ADMIN")
 				.requestMatchers(HttpMethod.POST, "/api/priscila/messages", "/api/reports",
 						"/api/chat", "/api/chat/", "/api/reclamacoes", "/api/reclamacoes/")
 					.hasRole("PESSOA")

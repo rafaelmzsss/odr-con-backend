@@ -2,6 +2,8 @@ package odr_con.service.reclamacoes;
 
 import java.security.SecureRandom;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import odr_con.dto.reclamacoes.AtualizarReclamacaoRequest;
+import odr_con.dto.reclamacoes.AtendimentoReclamacaoRequest;
 import odr_con.dto.reclamacoes.CadastroReclamacaoRequest;
 import odr_con.dto.reclamacoes.CadastroReclamacaoResponse;
 import odr_con.dto.reclamacoes.ReclamacaoResponse;
@@ -23,6 +26,8 @@ import odr_con.repository.usuario.UsuarioRepository;
 public class ReclamacaoService {
 	private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 	private static final int TOKEN_LENGTH = 16;
+	private static final Set<String> STATUS_PERMITIDOS = Set.of("REGISTRADA", "PENDENTE", "EM_ANALISE",
+			"AGUARDANDO_CLIENTE", "CONCLUIDA", "CANCELADA");
 	private final ReclamacaoRepository reclamacaoRepository;
 	private final UsuarioRepository usuarioRepository;
 
@@ -58,7 +63,7 @@ public class ReclamacaoService {
 
 	@Transactional(readOnly = true)
 	public List<ReclamacaoResponse> listar() {
-		return reclamacaoRepository.findAll().stream().map(ReclamacaoResponse::from).toList();
+		return reclamacaoRepository.findAllByOrderByCriadoEmDesc().stream().map(ReclamacaoResponse::from).toList();
 	}
 
 	@Transactional(readOnly = true)
@@ -73,7 +78,21 @@ public class ReclamacaoService {
 		reclamacao.setUsuarioId(request.usuarioId());
 		reclamacao.setTipoRegistro(request.tipoRegistro().trim());
 		reclamacao.setTextoOriginal(request.textoOriginal());
-		reclamacao.setStatus(request.status().trim());
+		reclamacao.setStatus(normalizarStatus(request.status()));
+		return ReclamacaoResponse.from(reclamacaoRepository.save(reclamacao));
+	}
+
+	@Transactional
+	public ReclamacaoResponse atualizarAtendimento(Long id, AtendimentoReclamacaoRequest request) {
+		Reclamacao reclamacao = obterPorId(id);
+		String status = normalizarStatus(request.status());
+		String solucao = request.solucaoColaborador() == null ? null : request.solucaoColaborador().trim();
+		if ("CONCLUIDA".equals(status) && (solucao == null || solucao.isBlank())) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+					"Informe a solução do colaborador antes de concluir a reclamação");
+		}
+		reclamacao.setStatus(status);
+		reclamacao.setSolucaoColaborador(solucao == null || solucao.isBlank() ? null : solucao);
 		return ReclamacaoResponse.from(reclamacaoRepository.save(reclamacao));
 	}
 
@@ -91,6 +110,15 @@ public class ReclamacaoService {
 		if (usuarioId != null && !usuarioRepository.existsById(usuarioId)) {
 			throw new UsuarioDaReclamacaoNaoEncontradoException(usuarioId);
 		}
+	}
+
+	private String normalizarStatus(String status) {
+		String normalizado = status.trim().toUpperCase(Locale.ROOT).replace(' ', '_');
+		if (!STATUS_PERMITIDOS.contains(normalizado)) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+					"Status inválido. Use REGISTRADA, PENDENTE, EM_ANALISE, AGUARDANDO_CLIENTE, CONCLUIDA ou CANCELADA");
+		}
+		return normalizado;
 	}
 
 	private String gerarTokenUnico() {

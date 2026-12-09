@@ -58,6 +58,9 @@ public class Reclamacao {
 	@Column(name = "solucao_solicitada", columnDefinition = "TEXT")
 	private String solucaoSolicitada;
 
+	@Column(name = "solucao_colaborador", columnDefinition = "TEXT")
+	private String solucaoColaborador;
+
 	@PrePersist
 	void prePersist() {
 		if (status == null || status.isBlank()) {

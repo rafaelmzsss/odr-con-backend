@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 import odr_con.dto.reclamacoes.AtualizarReclamacaoRequest;
+import odr_con.dto.reclamacoes.AtendimentoReclamacaoRequest;
 import odr_con.dto.reclamacoes.CadastroReclamacaoRequest;
 import odr_con.dto.reclamacoes.CadastroReclamacaoResponse;
 import odr_con.dto.reclamacoes.ReclamacaoResponse;
@@ -62,6 +63,12 @@ public class ReclamacaoController {
 	public ReclamacaoResponse atualizar(@PathVariable Long id,
 			@Valid @RequestBody AtualizarReclamacaoRequest request) {
 		return reclamacaoService.atualizar(id, request);
+	}
+
+	@PutMapping("/{id}/atendimento")
+	public ReclamacaoResponse atualizarAtendimento(@PathVariable Long id,
+			@Valid @RequestBody AtendimentoReclamacaoRequest request) {
+		return reclamacaoService.atualizarAtendimento(id, request);
 	}
 
 	@DeleteMapping("/{id}")
