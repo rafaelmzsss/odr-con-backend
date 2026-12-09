@@ -1,6 +1,7 @@
 package odr_con.repository.reclamacoes;
 
 import java.util.Optional;
+import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -12,4 +13,8 @@ public interface ReclamacaoRepository extends JpaRepository<Reclamacao, Long> {
 	Optional<Reclamacao> findByTokenAcesso(String tokenAcesso);
 
 	Optional<Reclamacao> findByConversationId(String conversationId);
+
+	List<Reclamacao> findAllByOrderByCriadoEmDesc();
+
+	List<Reclamacao> findByUsuarioIdOrderByCriadoEmDesc(Long usuarioId);
 }
