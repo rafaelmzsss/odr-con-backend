@@ -73,6 +73,8 @@ public class AuthService {
 				.expiresAt(agora.plusSeconds(tokenTtlSeconds))
 				.subject(usuario.getEmail())
 				.claim("uid", usuario.getId())
+				.claim("role", usuario.getPerfil())
+				.claim("fullName", usuario.getNome())
 				.claim("roles", List.of("ROLE_" + role))
 				.build();
 		String token = jwtEncoder.encode(JwtEncoderParameters.from(
@@ -80,6 +82,8 @@ public class AuthService {
 		return new AuthResponse(token,
 				new AuthResponse.UsuarioAuth(usuario.getPerfil(), usuario.getNome(), usuario.getEmail()));
 	}
+
+	public long tokenTtlSeconds() { return tokenTtlSeconds; }
 
 	private String normalizarRole(String role) {
 		String normalizada = role.trim().toLowerCase(Locale.ROOT);
