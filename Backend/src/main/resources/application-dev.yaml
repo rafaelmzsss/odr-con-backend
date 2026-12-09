@@ -7,6 +7,10 @@ spring:
     show-sql: true
 
 app:
+  # Local development uses a same-site Vite proxy.
+  auth:
+    cookie-secure: false
+    cookie-same-site: Lax
   errors:
     include-details: true
   jwt:
