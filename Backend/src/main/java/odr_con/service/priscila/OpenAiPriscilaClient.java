@@ -13,9 +13,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-/** Cliente mínimo para a contingência independente do provedor Gemini. */
+/** Cliente da OpenAI usado como provedor principal da Priscila. */
 @Component
-public class OpenAiPriscilaFallbackClient {
+public class OpenAiPriscilaClient {
 	private static final URI RESPONSES_URI = URI.create("https://api.openai.com/v1/responses");
 	private static final String SYSTEM_PROMPT = """
 			Você é Priscila, assistente de acolhimento da plataforma ODR-CON. Converse em português do Brasil, com empatia e objetividade.
@@ -41,11 +41,11 @@ public class OpenAiPriscilaFallbackClient {
 			.connectTimeout(Duration.ofSeconds(5))
 			.build();
 
-	public OpenAiPriscilaFallbackClient(
+	public OpenAiPriscilaClient(
 			@Value("${OPENAI_API_KEY:}") String apiKey,
-			@Value("${OPENAI_FALLBACK_MODEL:gpt-5-mini}") String model) {
+			@Value("${OPENAI_MODEL:${OPENAI_FALLBACK_MODEL:gpt-6-luna}}") String model) {
 		this.apiKey = apiKey == null ? "" : apiKey.trim();
-		this.model = model == null || model.isBlank() ? "gpt-5-mini" : model.trim();
+		this.model = model == null || model.isBlank() ? "gpt-6-luna" : model.trim();
 	}
 
 	public boolean isConfigured() {
@@ -67,7 +67,7 @@ public class OpenAiPriscilaFallbackClient {
 			format.set("schema", objectMapper.readTree(SCHEMA));
 
 			HttpRequest request = HttpRequest.newBuilder(RESPONSES_URI)
-					.timeout(Duration.ofSeconds(25))
+					.timeout(Duration.ofSeconds(20))
 					.header("Authorization", "Bearer " + apiKey)
 					.header("Content-Type", "application/json")
 					.POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))
@@ -79,10 +79,10 @@ public class OpenAiPriscilaFallbackClient {
 			return extrairTexto(response.body());
 		} catch (InterruptedException ex) {
 			Thread.currentThread().interrupt();
-			throw new IllegalStateException("Chamada de contingência OpenAI interrompida", ex);
+			throw new IllegalStateException("Chamada OpenAI interrompida", ex);
 		} catch (Exception ex) {
 			if (ex instanceof IllegalStateException estado) throw estado;
-			throw new IllegalStateException("Falha na chamada de contingência OpenAI", ex);
+			throw new IllegalStateException("Falha na chamada OpenAI", ex);
 		}
 	}
 

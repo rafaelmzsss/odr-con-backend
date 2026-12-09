@@ -15,11 +15,11 @@ Os perfis `pessoa` e `empresa` são gravados pelo backend. O token assinado pelo
 
 ## Executar localmente (Windows)
 
-Pré-requisitos: Java 21, Docker Desktop e uma chave Gemini configurada no PowerShell. O Compose sobe PostgreSQL e API.
+Pré-requisitos: Java 21, Docker Desktop e chaves da OpenAI e Gemini configuradas no PowerShell. A OpenAI é o provedor principal da Priscila; o Gemini é usado como contingência.
 
 ```powershell
 $env:GEMINI_API_KEY = "sua-chave"
-$env:OPENAI_API_KEY = "sua-chave-openai" # opcional; habilita contingência fora do Gemini
+$env:OPENAI_API_KEY = "sua-chave-openai"
 docker compose up --build
 ```
 
@@ -33,9 +33,9 @@ API: `http://localhost:8080`. Health check: `GET /actuator/health`. Em desenvolv
 | `DB_URL` | URL JDBC do PostgreSQL do Render, começando por `jdbc:postgresql://` |
 | `DB_USER` | usuário do PostgreSQL |
 | `DB_PASSWORD` | senha do PostgreSQL |
-| `GEMINI_API_KEY` | chave do Google AI Studio; segredo, somente no backend |
-| `OPENAI_API_KEY` | opcional; chave da OpenAI para atender conversas quando o Gemini falhar |
-| `OPENAI_FALLBACK_MODEL` | opcional; modelo da OpenAI, padrão `gpt-5-mini` |
+| `OPENAI_API_KEY` | chave da OpenAI; necessária para usar o provedor principal |
+| `OPENAI_MODEL` | opcional; modelo da OpenAI, padrão `gpt-6-luna` |
+| `GEMINI_API_KEY` | chave do Google AI Studio; usada como contingência se a OpenAI falhar |
 | `JWT_SECRET` | segredo aleatório com pelo menos 32 bytes; não use o valor de exemplo |
 | `CORS_ALLOWED_ORIGINS` | URL HTTPS exata do Static Site, sem barra final |
 | `AI_MODEL` | opcional; padrão `gemini-3.1-flash-lite` |

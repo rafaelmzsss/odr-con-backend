@@ -48,7 +48,7 @@ public class PriscilaService {
 	private final ChatClient chatClient;
 	private final ObjectMapper objectMapper = new ObjectMapper();
 	private final ConversaPriscilaRepository conversaRepository;
-	private OpenAiPriscilaFallbackClient openAiFallbackClient;
+	private OpenAiPriscilaClient openAiClient;
 
 	public PriscilaService(
 			ChatClient.Builder builder,
@@ -58,8 +58,8 @@ public class PriscilaService {
 	}
 
 	@Autowired
-	public void setOpenAiFallbackClient(OpenAiPriscilaFallbackClient client) {
-		this.openAiFallbackClient = client;
+	public void setOpenAiClient(OpenAiPriscilaClient client) {
+		this.openAiClient = client;
 	}
 
 	public PriscilaMensagemResponse enviar(Long usuarioId, PriscilaMensagemRequest request) {
@@ -124,6 +124,25 @@ public class PriscilaService {
 	}
 
 	private JsonNode gerarRespostaEstruturada(String historico) throws Exception {
+		Exception falhaOpenAi = null;
+		if (openAiClient != null && openAiClient.isConfigured()) {
+			try {
+				return validarRespostaJson(openAiClient.gerarResposta(historico));
+			} catch (Exception ex) {
+				falhaOpenAi = ex;
+				logger.warn("OpenAI falhou; tentando Gemini como contingência: {}", cadeiaCausasSegura(ex));
+			}
+		}
+
+		try {
+			return gerarRespostaGemini(historico);
+		} catch (Exception falhaGemini) {
+			if (falhaOpenAi != null) falhaGemini.addSuppressed(falhaOpenAi);
+			throw falhaGemini;
+		}
+	}
+
+	private JsonNode gerarRespostaGemini(String historico) throws Exception {
 		try {
 			String raw = chatClient.prompt()
 					.user(historico)
@@ -131,38 +150,22 @@ public class PriscilaService {
 					.call()
 					.content();
 			return validarRespostaJson(raw);
-		} catch (RuntimeException ex) {
-			return usarContingencia(historico, ex);
-		} catch (Exception ex) {
-			return usarContingencia(historico, ex);
-		}
-	}
-
-	private JsonNode usarContingencia(String historico, Exception falhaGemini) throws Exception {
-		if (openAiFallbackClient != null && openAiFallbackClient.isConfigured()) {
-			logger.warn("Falha no Gemini; usando contingência independente OpenAI");
-			try {
-				return validarRespostaJson(openAiFallbackClient.gerarResposta(historico));
-			} catch (Exception falhaOpenAi) {
-				falhaGemini.addSuppressed(falhaOpenAi);
-				throw falhaGemini;
+		} catch (Exception falhaGemini) {
+			if (ehIndisponibilidadeGemini(falhaGemini)) {
+				logger.warn("Gemini retornou indisponibilidade; tentando modelo de contingência {}", FALLBACK_MODEL);
+				try {
+					String raw = chatClient.prompt()
+							.user(historico)
+							.options(opcoesJson().model(FALLBACK_MODEL))
+							.call()
+							.content();
+					return validarRespostaJson(raw);
+				} catch (Exception falhaModeloSecundario) {
+					falhaGemini.addSuppressed(falhaModeloSecundario);
+				}
 			}
+			throw falhaGemini;
 		}
-
-		if (ehIndisponibilidadeGemini(falhaGemini)) {
-			logger.warn("Gemini retornou indisponibilidade; tentando modelo de contingência {}", FALLBACK_MODEL);
-			try {
-				String raw = chatClient.prompt()
-						.user(historico)
-						.options(opcoesJson().model(FALLBACK_MODEL))
-						.call()
-						.content();
-				return validarRespostaJson(raw);
-			} catch (Exception falhaModeloSecundario) {
-				falhaGemini.addSuppressed(falhaModeloSecundario);
-			}
-		}
-		throw falhaGemini;
 	}
 
 	private JsonNode validarRespostaJson(String raw) throws Exception {
