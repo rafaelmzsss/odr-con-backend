@@ -83,8 +83,6 @@ public class AuthService {
 				new AuthResponse.UsuarioAuth(usuario.getPerfil(), usuario.getNome(), usuario.getEmail()));
 	}
 
-	public long tokenTtlSeconds() { return tokenTtlSeconds; }
-
 	private String normalizarRole(String role) {
 		String normalizada = role.trim().toLowerCase(Locale.ROOT);
 		if (!normalizada.equals("pessoa") && !normalizada.equals("empresa")) {
