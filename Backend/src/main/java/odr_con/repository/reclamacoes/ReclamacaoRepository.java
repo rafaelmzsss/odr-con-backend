@@ -12,6 +12,8 @@ public interface ReclamacaoRepository extends JpaRepository<Reclamacao, Long> {
 
 	Optional<Reclamacao> findByTokenAcesso(String tokenAcesso);
 
+	Optional<Reclamacao> findByTokenAcessoOrProtocolo(String tokenAcesso, String protocolo);
+
 	Optional<Reclamacao> findByConversationId(String conversationId);
 
 	Optional<Reclamacao> findByProtocolo(String protocolo);
